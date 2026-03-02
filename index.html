@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Explorer!</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    overflow: hidden;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  canvas { display: block; }
+  #ui {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  #fuel-bar {
+    position: absolute;
+    top: 16px; left: 16px;
+    width: 200px; height: 24px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+  #fuel-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ff4444, #ffaa00, #44ff44);
+    border-radius: 10px;
+    transition: width 0.3s;
+  }
+  #fuel-label {
+    position: absolute;
+    top: 18px; left: 24px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    z-index: 2;
+    width: 192px;
+    text-align: center;
+    line-height: 20px;
+  }
+  #visited-panel {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #fff;
+    font-size: 13px;
+    min-width: 160px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  #visited-panel h3 {
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #ffdd44;
+    text-align: center;
+  }
+  .world-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 3px 0;
+    font-size: 12px;
+  }
+  .world-check .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.4);
+    flex-shrink: 0;
+  }
+  .world-check.visited .dot {
+    border-color: #44ff44;
+    background: #44ff44;
+    box-shadow: 0 0 6px #44ff44;
+  }
+  .world-check.visited span {
+    color: #88ff88;
+  }
+  #prompt {
+    position: absolute;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #ffdd44;
+    font-size: 20px;
+    font-weight: bold;
+    text-shadow: 0 0 12px rgba(255,221,68,0.6);
+    opacity: 0;
+    transition: opacity 0.3s;
+    text-align: center;
+  }
+  #prompt.show { opacity: 1; }
+  #warning {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff4444;
+    font-size: 26px;
+    font-weight: bold;
+    text-shadow: 0 0 20px rgba(255,50,50,0.8);
+    opacity: 0;
+    transition: opacity 0.3s;
+    text-align: center;
+    pointer-events: none;
+  }
+  #warning.show { opacity: 1; }
+  #landing-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  #landing-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #landing-overlay h2 {
+    font-size: 36px;
+    margin-bottom: 8px;
+    text-shadow: 0 0 20px currentColor;
+  }
+  #landing-overlay .subtitle {
+    font-size: 16px;
+    color: #aaa;
+    margin-bottom: 20px;
+  }
+  #landing-overlay .fact-box {
+    max-width: 500px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    color: #ddd;
+    font-size: 17px;
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+  #landing-overlay .continue {
+    color: #ffdd44;
+    font-size: 15px;
+    animation: blink 1.2s infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  #landing-planet-canvas {
+    width: 120px;
+    height: 120px;
+    margin-bottom: 16px;
+  }
+  #gameover-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s;
+  }
+  #gameover-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #gameover-overlay h2 {
+    font-size: 42px;
+    color: #ff6666;
+    text-shadow: 0 0 30px rgba(255,80,80,0.6);
+    margin-bottom: 8px;
+  }
+  #gameover-overlay .go-subtitle {
+    font-size: 18px;
+    color: #aaa;
+    margin-bottom: 28px;
+  }
+  #gameover-overlay .dyk-label {
+    font-size: 14px;
+    color: #ffdd44;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  #gameover-overlay .fact-card {
+    max-width: 520px;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 20px 28px;
+    text-align: center;
+    color: #ccc;
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+  }
+  #gameover-overlay .fact-card .fact-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #88bbff;
+    margin-bottom: 6px;
+  }
+  #gameover-overlay .restart-btn {
+    margin-top: 20px;
+    padding: 14px 40px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #fff;
+    background: linear-gradient(135deg, #4466cc, #6644cc);
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(80,60,200,0.4);
+  }
+  #gameover-overlay .restart-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 28px rgba(80,60,200,0.6);
+  }
+  #gameover-overlay .visited-summary {
+    font-size: 14px;
+    color: #88ff88;
+    margin-bottom: 20px;
+  }
+  #controls-hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.4);
+    font-size: 12px;
+    text-align: center;
+  }
+  #speed-indicator {
+    position: absolute;
+    top: 48px;
+    left: 16px;
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div id="fuel-label">FUEL</div>
+  <div id="fuel-bar"><div id="fuel-fill"></div></div>
+  <div id="speed-indicator"></div>
+  <div id="visited-panel">
+    <h3>Worlds Visited</h3>
+    <div id="visited-list"></div>
+  </div>
+  <div id="prompt">Press SPACE to land</div>
+  <div id="warning">WARNING: Leaving solar system!</div>
+  <div id="landing-overlay">
+    <canvas id="landing-planet-canvas" width="120" height="120"></canvas>
+    <h2 id="landing-title"></h2>
+    <div class="subtitle" id="landing-subtitle"></div>
+    <div class="fact-box" id="landing-fact"></div>
+    <div class="continue">Press SPACE to launch!</div>
+  </div>
+  <div id="gameover-overlay">
+    <h2>Lost in Deep Space!</h2>
+    <div class="go-subtitle">Your ship drifted beyond the edge of the solar system...</div>
+    <div class="visited-summary" id="go-visited-summary"></div>
+    <div class="dyk-label">Did You Know?</div>
+    <div id="go-facts"></div>
+    <button class="restart-btn" id="restart-btn">Explore Again</button>
+  </div>
+  <div id="controls-hint">WASD or Arrow Keys to fly | SPACE to land/launch</div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Stars
+const stars = [];
+for (let i = 0; i < 600; i++) {
+  stars.push({
+    x: (Math.random() - 0.5) * 8000,
+    y: (Math.random() - 0.5) * 8000,
+    size: Math.random() * 2 + 0.5,
+    brightness: Math.random() * 0.6 + 0.4,
+    twinkleSpeed: Math.random() * 0.02 + 0.005
+  });
+}
+
+// Deep space facts for game over
+const deepSpaceFacts = [
+  {
+    title: "Voyager 1",
+    text: "Voyager 1 is the farthest human-made object from Earth! Launched in 1977, it's now over 15 billion miles from the Sun and still sending data back. Its radio signals take over 22 hours to reach us!"
+  },
+  {
+    title: "Voyager 2",
+    text: "Voyager 2 is the only spacecraft to have visited all four giant planets — Jupiter, Saturn, Uranus, AND Neptune! It's now over 12 billion miles away, flying through interstellar space."
+  },
+  {
+    title: "The Oort Cloud",
+    text: "The Oort Cloud is a giant bubble of icy objects surrounding our solar system. It stretches from about 2,000 to 100,000 times the Earth-Sun distance! Comets that take thousands of years to orbit come from here."
+  },
+  {
+    title: "The Kuiper Belt",
+    text: "The Kuiper Belt is a ring of icy objects just past Neptune's orbit, where Pluto lives! It contains hundreds of thousands of frozen worlds. NASA's New Horizons flew through it after visiting Pluto in 2015."
+  },
+  {
+    title: "Proxima Centauri",
+    text: "The nearest star to our Sun is Proxima Centauri, about 4.24 light-years away. That's roughly 25 TRILLION miles! Even traveling at the speed of light, it would take over 4 years to get there."
+  },
+  {
+    title: "The Heliosphere",
+    text: "The Sun creates a giant protective bubble called the heliosphere that shields our solar system from interstellar radiation. Voyager 1 crossed its edge in 2012 — the first human object to enter interstellar space!"
+  },
+  {
+    title: "Interstellar Space",
+    text: "The space between stars is not truly empty! It contains a very thin gas of hydrogen atoms, cosmic dust, and cosmic rays zooming around at nearly the speed of light."
+  },
+  {
+    title: "Sedna",
+    text: "Sedna is one of the most distant known objects in our solar system. Its orbit is so huge that it takes about 11,400 years to go around the Sun once! It's so far away that the Sun looks like just a bright star."
+  }
+];
+
+// World data — ordered from Sun outward
+const worlds = [
+  {
+    name: 'Mercury',
+    color: '#bbaa99',
+    color2: '#887766',
+    radius: 8,
+    orbitRadius: 70,
+    orbitSpeed: 0.0008,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Mercury is the smallest planet and the closest to the Sun! Even though it's so close, it's not the hottest — that's Venus. A day on Mercury lasts 59 Earth days, but a year is only 88 days!",
+    subtitle: 'The Swift Planet'
+  },
+  {
+    name: 'Venus',
+    color: '#eecc77',
+    color2: '#cc9944',
+    radius: 20,
+    orbitRadius: 120,
+    orbitSpeed: 0.0005,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Venus is the hottest planet in the solar system at 900°F — hot enough to melt lead! It spins backwards compared to most planets, and a day on Venus is longer than its year!",
+    subtitle: 'The Morning Star'
+  },
+  {
+    name: 'Earth',
+    color: '#4488ff',
+    color2: '#22aa44',
+    radius: 22,
+    orbitRadius: 180,
+    orbitSpeed: 0.0003,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Earth is the only planet known to have life! It's also the densest planet in our solar system. About 71% of Earth's surface is covered in water.",
+    subtitle: 'The Blue Marble'
+  },
+  {
+    name: 'Moon',
+    color: '#ccccbb',
+    color2: '#999988',
+    radius: 8,
+    orbitRadius: 42,
+    orbitSpeed: 0.002,
+    angle: Math.random() * Math.PI * 2,
+    parent: 'Earth',
+    type: 'moon',
+    fact: "The Moon is slowly drifting away from Earth at about 1.5 inches per year! Astronauts' footprints will stay on the Moon for millions of years because there's no wind to blow them away.",
+    subtitle: "Earth's Companion"
+  },
+  {
+    name: 'Mars',
+    color: '#dd5533',
+    color2: '#aa3322',
+    radius: 16,
+    orbitRadius: 300,
+    orbitSpeed: 0.00018,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Mars has the tallest mountain in the solar system — Olympus Mons, which is about 3 times the height of Mount Everest! Mars also has giant dust storms that can cover the entire planet.",
+    subtitle: 'The Red Planet'
+  },
+  {
+    name: 'Jupiter',
+    color: '#ddaa66',
+    color2: '#cc8844',
+    radius: 42,
+    orbitRadius: 400,
+    orbitSpeed: 0.0001,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Jupiter is SO big that more than 1,300 Earths could fit inside it! Its Great Red Spot is a giant storm that has been raging for over 350 years. Jupiter also has at least 95 moons!",
+    subtitle: 'The Gas Giant'
+  },
+  {
+    name: 'Europa',
+    color: '#ccbbaa',
+    color2: '#aa9988',
+    radius: 9,
+    orbitRadius: 66,
+    orbitSpeed: 0.0015,
+    angle: Math.random() * Math.PI * 2,
+    parent: 'Jupiter',
+    type: 'moon',
+    fact: "Europa has a giant ocean of liquid water hidden under a thick shell of ice! Scientists think it might be one of the best places to look for alien life in our solar system.",
+    subtitle: "Jupiter's Icy Moon"
+  },
+  {
+    name: 'Io',
+    color: '#eecc44',
+    color2: '#dd8833',
+    radius: 9,
+    orbitRadius: 82,
+    orbitSpeed: 0.0022,
+    angle: Math.random() * Math.PI * 2,
+    parent: 'Jupiter',
+    type: 'moon',
+    fact: "Io is the most volcanically active place in the entire solar system! It has hundreds of volcanoes, and some of them shoot lava fountains hundreds of miles into space.",
+    subtitle: "Jupiter's Volcanic Moon"
+  },
+  {
+    name: 'Saturn',
+    color: '#eedd88',
+    color2: '#ccaa55',
+    radius: 36,
+    orbitRadius: 560,
+    orbitSpeed: 0.00006,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    ringColor: '#ddc97755',
+    fact: "Saturn's rings are made of billions of pieces of ice and rock, some as tiny as grains of sand and some as big as houses! Saturn is so light that it would float in a giant bathtub of water.",
+    subtitle: 'The Ringed Wonder'
+  },
+  {
+    name: 'Uranus',
+    color: '#88ddee',
+    color2: '#55aabb',
+    radius: 28,
+    orbitRadius: 720,
+    orbitSpeed: 0.00004,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Uranus is tipped completely on its side — it rolls around the Sun like a ball! It's also the coldest planet in the solar system at -371°F, even colder than Neptune which is farther away.",
+    subtitle: 'The Tilted Planet'
+  },
+  {
+    name: 'Neptune',
+    color: '#4466ff',
+    color2: '#2233bb',
+    radius: 26,
+    orbitRadius: 860,
+    orbitSpeed: 0.00003,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Neptune has the fastest winds in the solar system — over 1,200 miles per hour! It's so far from the Sun that it takes 165 Earth years to complete one orbit. It was discovered using math before anyone ever saw it!",
+    subtitle: 'The Windy Planet'
+  },
+  {
+    name: 'Pluto',
+    color: '#ddccbb',
+    color2: '#aa9988',
+    radius: 6,
+    orbitRadius: 980,
+    orbitSpeed: 0.00002,
+    angle: Math.random() * Math.PI * 2,
+    parent: null,
+    type: 'planet',
+    fact: "Pluto has a giant heart-shaped glacier on its surface made of frozen nitrogen! It was reclassified as a 'dwarf planet' in 2006, but many people still love it as the 9th planet. Pluto has 5 moons!",
+    subtitle: 'The Dwarf Planet'
+  }
+];
+
+// Boundary config
+const WARNING_RADIUS = 1050;
+const DEATH_RADIUS = 1150;
+
+// Build lookup
+const worldMap = {};
+worlds.forEach(w => {
+  worldMap[w.name] = w;
+  w.visited = false;
+  w.x = 0;
+  w.y = 0;
+});
+
+// Ship
+let ship = {
+  x: 140, y: 0,
+  vx: 0, vy: 0,
+  angle: 0,
+  thrust: 0.12,
+  maxSpeed: 4,
+  fuel: 100,
+  maxFuel: 100,
+  landed: false,
+  landedOn: null
+};
+
+// Camera
+const camera = { x: 0, y: 0 };
+
+// Input
+const keys = {};
+let gameOver = false;
+
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (!gameOver) handleSpacePress();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+let nearWorld = null;
+let landed = false;
+let gameTime = 0;
+
+// Restart
+document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+function restartGame() {
+  ship.x = 140;
+  ship.y = 0;
+  ship.vx = 0;
+  ship.vy = 0;
+  ship.angle = 0;
+  ship.fuel = 100;
+  ship.landed = false;
+  ship.landedOn = null;
+  landed = false;
+  gameOver = false;
+  nearWorld = null;
+  worlds.forEach(w => { w.visited = false; });
+  document.getElementById('gameover-overlay').classList.remove('show');
+  document.getElementById('warning').classList.remove('show');
+  updateVisitedUI();
+  updateFuelUI();
+}
+
+// Visited list UI
+function updateVisitedUI() {
+  const list = document.getElementById('visited-list');
+  list.innerHTML = '';
+  worlds.forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'world-check' + (w.visited ? ' visited' : '');
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    dot.style.background = w.visited ? '#44ff44' : w.color;
+    if (!w.visited) dot.style.opacity = '0.4';
+    const span = document.createElement('span');
+    span.textContent = w.name;
+    div.appendChild(dot);
+    div.appendChild(span);
+    list.appendChild(div);
+  });
+}
+updateVisitedUI();
+
+function handleSpacePress() {
+  if (landed) {
+    // Launch
+    landed = false;
+    ship.landed = false;
+    ship.landedOn = null;
+    document.getElementById('landing-overlay').classList.remove('show');
+    // Give a little push away
+    const w = nearWorld;
+    if (w) {
+      const dx = ship.x - w.x;
+      const dy = ship.y - w.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      ship.vx = (dx / dist) * 1.5;
+      ship.vy = (dy / dist) * 1.5;
+    }
+    return;
+  }
+  if (nearWorld && !landed) {
+    // Land
+    landed = true;
+    ship.landed = true;
+    ship.landedOn = nearWorld;
+    ship.vx = 0;
+    ship.vy = 0;
+    nearWorld.visited = true;
+    ship.fuel = Math.min(ship.maxFuel, ship.fuel + 35);
+    updateVisitedUI();
+    updateFuelUI();
+    // Show overlay
+    const overlay = document.getElementById('landing-overlay');
+    const title = document.getElementById('landing-title');
+    const subtitle = document.getElementById('landing-subtitle');
+    const fact = document.getElementById('landing-fact');
+    title.textContent = nearWorld.name;
+    title.style.color = nearWorld.color;
+    subtitle.textContent = nearWorld.subtitle;
+    fact.textContent = nearWorld.fact;
+    drawLandingPlanet(nearWorld);
+    overlay.classList.add('show');
+    // Check if all visited
+    if (worlds.every(w => w.visited)) {
+      fact.textContent = nearWorld.fact + '\n\n🎉 AMAZING! You visited every world in the solar system! You are a true Space Explorer! 🎉';
+    }
+  }
+}
+
+function triggerGameOver() {
+  gameOver = true;
+  ship.vx = 0;
+  ship.vy = 0;
+  const warningEl = document.getElementById('warning');
+  warningEl.classList.remove('show');
+  warningEl.style.opacity = '';
+  warningEl.style.fontSize = '';
+
+  // Count visited
+  const visitedCount = worlds.filter(w => w.visited).length;
+  document.getElementById('go-visited-summary').textContent =
+    `You visited ${visitedCount} of ${worlds.length} worlds before drifting into the void.`;
+
+  // Pick 2 random deep space facts
+  const shuffled = [...deepSpaceFacts].sort(() => Math.random() - 0.5);
+  const picked = shuffled.slice(0, 2);
+  const factsContainer = document.getElementById('go-facts');
+  factsContainer.innerHTML = '';
+  picked.forEach(f => {
+    const card = document.createElement('div');
+    card.className = 'fact-card';
+    card.innerHTML = `<div class="fact-title">${f.title}</div>${f.text}`;
+    factsContainer.appendChild(card);
+  });
+
+  document.getElementById('gameover-overlay').classList.add('show');
+}
+
+function drawLandingPlanet(w) {
+  const c = document.getElementById('landing-planet-canvas');
+  const cx = c.getContext('2d');
+  cx.clearRect(0, 0, 120, 120);
+  const r = 45;
+  // Glow
+  const glow = cx.createRadialGradient(60, 60, r * 0.8, 60, 60, r * 1.6);
+  glow.addColorStop(0, w.color + '44');
+  glow.addColorStop(1, 'transparent');
+  cx.fillStyle = glow;
+  cx.fillRect(0, 0, 120, 120);
+  // Planet
+  const grad = cx.createRadialGradient(50, 45, r * 0.1, 65, 65, r);
+  grad.addColorStop(0, lightenColor(w.color, 60));
+  grad.addColorStop(0.5, w.color);
+  grad.addColorStop(1, w.color2);
+  cx.beginPath();
+  cx.arc(60, 60, r, 0, Math.PI * 2);
+  cx.fillStyle = grad;
+  cx.fill();
+  // Rings for Saturn
+  if (w.name === 'Saturn') {
+    cx.save();
+    cx.translate(60, 60);
+    cx.scale(1, 0.35);
+    cx.beginPath();
+    cx.arc(0, 0, r * 1.6, 0, Math.PI * 2);
+    cx.lineWidth = 10;
+    cx.strokeStyle = '#ddc97788';
+    cx.stroke();
+    cx.beginPath();
+    cx.arc(0, 0, r * 1.35, 0, Math.PI * 2);
+    cx.lineWidth = 5;
+    cx.strokeStyle = '#ccbb6666';
+    cx.stroke();
+    cx.restore();
+  }
+  // Rings for Uranus (vertical tilt)
+  if (w.name === 'Uranus') {
+    cx.save();
+    cx.translate(60, 60);
+    cx.scale(0.35, 1);
+    cx.beginPath();
+    cx.arc(0, 0, r * 1.5, 0, Math.PI * 2);
+    cx.lineWidth = 6;
+    cx.strokeStyle = '#88ddee55';
+    cx.stroke();
+    cx.restore();
+  }
+}
+
+function lightenColor(hex, amount) {
+  hex = hex.replace('#', '');
+  if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+  let r = parseInt(hex.substring(0,2), 16);
+  let g = parseInt(hex.substring(2,4), 16);
+  let b = parseInt(hex.substring(4,6), 16);
+  r = Math.min(255, r + amount);
+  g = Math.min(255, g + amount);
+  b = Math.min(255, b + amount);
+  return '#' + [r,g,b].map(c => c.toString(16).padStart(2,'0')).join('');
+}
+
+function updateFuelUI() {
+  const pct = (ship.fuel / ship.maxFuel) * 100;
+  document.getElementById('fuel-fill').style.width = pct + '%';
+}
+
+function updateWorldPositions() {
+  worlds.forEach(w => {
+    if (!w.parent) {
+      w.x = Math.cos(w.angle) * w.orbitRadius;
+      w.y = Math.sin(w.angle) * w.orbitRadius;
+    } else {
+      const p = worldMap[w.parent];
+      w.x = p.x + Math.cos(w.angle) * w.orbitRadius;
+      w.y = p.y + Math.sin(w.angle) * w.orbitRadius;
+    }
+    w.angle += w.orbitSpeed;
+  });
+}
+
+function updateShip() {
+  if (landed || gameOver) {
+    if (ship.landedOn) {
+      ship.x = ship.landedOn.x;
+      ship.y = ship.landedOn.y;
+    }
+    return;
+  }
+
+  let ax = 0, ay = 0;
+  let thrusting = false;
+
+  if ((keys['ArrowUp'] || keys['w'] || keys['W']) && ship.fuel > 0) {
+    ay -= ship.thrust;
+    thrusting = true;
+  }
+  if ((keys['ArrowDown'] || keys['s'] || keys['S']) && ship.fuel > 0) {
+    ay += ship.thrust;
+    thrusting = true;
+  }
+  if ((keys['ArrowLeft'] || keys['a'] || keys['A']) && ship.fuel > 0) {
+    ax -= ship.thrust;
+    thrusting = true;
+  }
+  if ((keys['ArrowRight'] || keys['d'] || keys['D']) && ship.fuel > 0) {
+    ax += ship.thrust;
+    thrusting = true;
+  }
+
+  if (thrusting) {
+    ship.fuel = Math.max(0, ship.fuel - 0.08);
+    updateFuelUI();
+  }
+
+  ship.vx += ax;
+  ship.vy += ay;
+
+  // Gentle drag
+  ship.vx *= 0.995;
+  ship.vy *= 0.995;
+
+  // Clamp speed
+  const speed = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
+  if (speed > ship.maxSpeed) {
+    ship.vx = (ship.vx / speed) * ship.maxSpeed;
+    ship.vy = (ship.vy / speed) * ship.maxSpeed;
+  }
+
+  ship.x += ship.vx;
+  ship.y += ship.vy;
+
+  // Update facing angle
+  if (speed > 0.2) {
+    ship.angle = Math.atan2(ship.vy, ship.vx);
+  }
+
+  // Boundary check
+  const distFromSun = Math.sqrt(ship.x * ship.x + ship.y * ship.y);
+  const warningEl = document.getElementById('warning');
+  if (distFromSun > DEATH_RADIUS) {
+    triggerGameOver();
+  } else if (distFromSun > WARNING_RADIUS) {
+    warningEl.classList.add('show');
+    // Pulsing effect via opacity
+    const pulse = 0.5 + 0.5 * Math.sin(gameTime * 0.1);
+    const urgency = (distFromSun - WARNING_RADIUS) / (DEATH_RADIUS - WARNING_RADIUS);
+    warningEl.style.fontSize = (26 + urgency * 10) + 'px';
+    warningEl.style.opacity = 0.6 + urgency * 0.4;
+  } else {
+    warningEl.classList.remove('show');
+  }
+
+  // Speed display
+  document.getElementById('speed-indicator').textContent =
+    'Speed: ' + speed.toFixed(1);
+}
+
+function checkProximity() {
+  if (landed || gameOver) return;
+  nearWorld = null;
+  let closestDist = Infinity;
+  worlds.forEach(w => {
+    const dx = ship.x - w.x;
+    const dy = ship.y - w.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const landingDist = w.radius + 30;
+    if (dist < landingDist && dist < closestDist) {
+      closestDist = dist;
+      nearWorld = w;
+    }
+  });
+  const prompt = document.getElementById('prompt');
+  if (nearWorld) {
+    prompt.classList.add('show');
+    prompt.innerHTML = `Press SPACE to land on <span style="color:${nearWorld.color}">${nearWorld.name}</span>`;
+  } else {
+    prompt.classList.remove('show');
+  }
+}
+
+function drawSun() {
+  const sx = -camera.x + canvas.width / 2;
+  const sy = -camera.y + canvas.height / 2;
+
+  // Sun glow layers
+  for (let i = 4; i >= 0; i--) {
+    const r = 55 + i * 25;
+    const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    const alpha = (0.15 - i * 0.025).toFixed(3);
+    grad.addColorStop(0, `rgba(255, 200, 50, ${alpha})`);
+    grad.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // Sun body
+  const sunGrad = ctx.createRadialGradient(sx - 8, sy - 8, 3, sx, sy, 50);
+  sunGrad.addColorStop(0, '#ffffdd');
+  sunGrad.addColorStop(0.4, '#ffdd44');
+  sunGrad.addColorStop(1, '#ff8800');
+  ctx.beginPath();
+  ctx.arc(sx, sy, 50, 0, Math.PI * 2);
+  ctx.fillStyle = sunGrad;
+  ctx.fill();
+}
+
+function drawOrbitPaths() {
+  const cx2 = -camera.x + canvas.width / 2;
+  const cy2 = -camera.y + canvas.height / 2;
+  ctx.save();
+  ctx.lineWidth = 1;
+  worlds.forEach(w => {
+    if (!w.parent) {
+      ctx.beginPath();
+      ctx.arc(cx2, cy2, w.orbitRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+
+function drawBoundary() {
+  const cx2 = -camera.x + canvas.width / 2;
+  const cy2 = -camera.y + canvas.height / 2;
+
+  // Warning zone ring
+  ctx.save();
+  ctx.setLineDash([8, 12]);
+  ctx.beginPath();
+  ctx.arc(cx2, cy2, WARNING_RADIUS, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 80, 80, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Death zone ring
+  ctx.beginPath();
+  ctx.arc(cx2, cy2, DEATH_RADIUS, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 40, 40, 0.2)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Red vignette when in warning zone
+  const distFromSun = Math.sqrt(ship.x * ship.x + ship.y * ship.y);
+  if (distFromSun > WARNING_RADIUS && !gameOver) {
+    const urgency = Math.min(1, (distFromSun - WARNING_RADIUS) / (DEATH_RADIUS - WARNING_RADIUS));
+    ctx.save();
+    const vignetteGrad = ctx.createRadialGradient(
+      canvas.width / 2, canvas.height / 2, canvas.width * 0.3,
+      canvas.width / 2, canvas.height / 2, canvas.width * 0.7
+    );
+    vignetteGrad.addColorStop(0, 'transparent');
+    vignetteGrad.addColorStop(1, `rgba(255, 0, 0, ${urgency * 0.3})`);
+    ctx.fillStyle = vignetteGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+}
+
+function drawWorld(w) {
+  const sx = w.x - camera.x + canvas.width / 2;
+  const sy = w.y - camera.y + canvas.height / 2;
+
+  // Skip if offscreen
+  if (sx < -100 || sx > canvas.width + 100 || sy < -100 || sy > canvas.height + 100) return;
+
+  // Moon orbit path
+  if (w.parent) {
+    const p = worldMap[w.parent];
+    const px = p.x - camera.x + canvas.width / 2;
+    const py = p.y - camera.y + canvas.height / 2;
+    ctx.save();
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath();
+    ctx.arc(px, py, w.orbitRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Saturn rings (behind)
+  if (w.name === 'Saturn') {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1, 0.3);
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.8, 0, Math.PI);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ddc97744';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.55, 0, Math.PI);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ccbb6633';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Uranus rings (behind — vertical tilt)
+  if (w.name === 'Uranus') {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(0.35, 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.5, -Math.PI / 2, Math.PI / 2);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#88ddee33';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Glow
+  const glow = ctx.createRadialGradient(sx, sy, w.radius * 0.5, sx, sy, w.radius * 2.5);
+  glow.addColorStop(0, w.color + '22');
+  glow.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  ctx.arc(sx, sy, w.radius * 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+
+  // Planet body
+  const grad = ctx.createRadialGradient(sx - w.radius * 0.3, sy - w.radius * 0.3, w.radius * 0.1, sx, sy, w.radius);
+  grad.addColorStop(0, lightenColor(w.color, 50));
+  grad.addColorStop(0.6, w.color);
+  grad.addColorStop(1, w.color2);
+  ctx.beginPath();
+  ctx.arc(sx, sy, w.radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Mercury craters
+  if (w.name === 'Mercury') {
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy - 1, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#776655';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx + 2, sy + 2, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#776655';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Venus clouds
+  if (w.name === 'Venus') {
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + i * 8, w.radius * 0.85, 3, 0.1 * i, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffeecc';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Earth continents
+  if (w.name === 'Earth') {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.arc(sx - 5, sy - 3, w.radius * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#22aa44';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx + 6, sy + 4, w.radius * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#22aa44';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Mars features
+  if (w.name === 'Mars') {
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    // Polar cap
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - w.radius * 0.7, w.radius * 0.4, 3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Jupiter bands
+  if (w.name === 'Jupiter') {
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      const bandY = sy + i * 11;
+      ctx.ellipse(sx, bandY, w.radius * 0.9, 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 === 0 ? '#cc7733' : '#ddaa55';
+      ctx.fill();
+    }
+    // Great Red Spot
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    ctx.ellipse(sx + 14, sy + 8, 9, 6, 0.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#cc4422';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Saturn rings (front)
+  if (w.name === 'Saturn') {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1, 0.3);
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.8, Math.PI, Math.PI * 2);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ddc97744';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.55, Math.PI, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ccbb6633';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Uranus rings (front)
+  if (w.name === 'Uranus') {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(0.35, 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius * 1.5, Math.PI / 2, Math.PI * 1.5);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#88ddee33';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Neptune storm spot
+  if (w.name === 'Neptune') {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.ellipse(sx - 6, sy + 4, 6, 4, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#2244aa';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Pluto heart
+  if (w.name === 'Pluto') {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.arc(sx, sy - 1, w.radius * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#eeddcc';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Io volcanos
+  if (w.name === 'Io') {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(sx + 3, sy - 2, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff4400';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy + 3, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff6600';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Europa cracks
+  if (w.name === 'Europa') {
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    ctx.strokeStyle = '#8888cc';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(sx - 5, sy - 4);
+    ctx.lineTo(sx + 4, sy + 3);
+    ctx.moveTo(sx - 3, sy + 2);
+    ctx.lineTo(sx + 5, sy - 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Name label
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '11px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(w.name, sx, sy + w.radius + 14);
+
+  // Visited check
+  if (w.visited) {
+    ctx.fillStyle = '#44ff44';
+    ctx.font = '12px Arial';
+    ctx.fillText('✓', sx + w.radius + 6, sy - w.radius + 4);
+  }
+}
+
+function drawShip() {
+  const sx = ship.x - camera.x + canvas.width / 2;
+  const sy = ship.y - camera.y + canvas.height / 2;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(ship.angle + Math.PI / 2);
+
+  // Thruster flame
+  const speed = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
+  const thrusting = speed > 0.3 && ship.fuel > 0 &&
+    (keys['ArrowUp'] || keys['ArrowDown'] || keys['ArrowLeft'] || keys['ArrowRight'] ||
+     keys['w'] || keys['W'] || keys['a'] || keys['A'] || keys['s'] || keys['S'] || keys['d'] || keys['D']);
+
+  if (thrusting) {
+    const flicker = Math.random() * 4 + 6;
+    ctx.beginPath();
+    ctx.moveTo(-4, 8);
+    ctx.lineTo(0, 8 + flicker);
+    ctx.lineTo(4, 8);
+    ctx.fillStyle = `hsl(${30 + Math.random() * 20}, 100%, ${60 + Math.random() * 20}%)`;
+    ctx.fill();
+
+    // Inner flame
+    ctx.beginPath();
+    ctx.moveTo(-2, 8);
+    ctx.lineTo(0, 8 + flicker * 0.6);
+    ctx.lineTo(2, 8);
+    ctx.fillStyle = '#ffffaa';
+    ctx.fill();
+  }
+
+  // Ship body
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(-7, 8);
+  ctx.lineTo(-3, 6);
+  ctx.lineTo(0, 8);
+  ctx.lineTo(3, 6);
+  ctx.lineTo(7, 8);
+  ctx.closePath();
+
+  const bodyGrad = ctx.createLinearGradient(0, -12, 0, 8);
+  bodyGrad.addColorStop(0, '#66ddff');
+  bodyGrad.addColorStop(1, '#3388cc');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#88eeff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Cockpit
+  ctx.beginPath();
+  ctx.arc(0, -4, 3, 0, Math.PI * 2);
+  ctx.fillStyle = '#aaeeff';
+  ctx.fill();
+
+  ctx.restore();
+
+  // Ship glow
+  if (!landed) {
+    const shipGlow = ctx.createRadialGradient(sx, sy, 2, sx, sy, 20);
+    shipGlow.addColorStop(0, 'rgba(100, 200, 255, 0.15)');
+    shipGlow.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(sx, sy, 20, 0, Math.PI * 2);
+    ctx.fillStyle = shipGlow;
+    ctx.fill();
+  }
+}
+
+function drawStars() {
+  stars.forEach(s => {
+    const sx = s.x - camera.x * 0.3 + canvas.width / 2;
+    const sy = s.y - camera.y * 0.3 + canvas.height / 2;
+
+    // Wrap stars
+    const wx = ((sx % canvas.width) + canvas.width) % canvas.width;
+    const wy = ((sy % canvas.height) + canvas.height) % canvas.height;
+
+    const twinkle = s.brightness + Math.sin(gameTime * s.twinkleSpeed) * 0.2;
+    ctx.beginPath();
+    ctx.arc(wx, wy, s.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 255, 255, ${twinkle})`;
+    ctx.fill();
+  });
+}
+
+function drawMinimap() {
+  const mmSize = 140;
+  const mmX = 16;
+  const mmY = canvas.height - mmSize - 16;
+  const scale = mmSize / 2500;
+
+  ctx.save();
+
+  // Background
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(mmX, mmY, mmSize, mmSize, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.translate(mmX + mmSize / 2, mmY + mmSize / 2);
+
+  // Death boundary
+  ctx.beginPath();
+  ctx.arc(0, 0, DEATH_RADIUS * scale, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,60,60,0.25)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Sun
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffdd44';
+  ctx.fill();
+
+  // Worlds
+  worlds.forEach(w => {
+    const wx = w.x * scale;
+    const wy = w.y * scale;
+    ctx.beginPath();
+    ctx.arc(wx, wy, Math.max(1.5, w.radius * scale), 0, Math.PI * 2);
+    ctx.fillStyle = w.color;
+    ctx.fill();
+  });
+
+  // Ship
+  const shipMX = ship.x * scale;
+  const shipMY = ship.y * scale;
+  ctx.beginPath();
+  ctx.arc(shipMX, shipMY, 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#66ddff';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(shipMX, shipMY, 4, 0, Math.PI * 2);
+  ctx.strokeStyle = '#66ddff88';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function gameLoop() {
+  gameTime++;
+  ctx.fillStyle = '#0a0a1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  updateWorldPositions();
+  updateShip();
+  checkProximity();
+
+  // Camera follows ship
+  camera.x += (ship.x - camera.x) * 0.08;
+  camera.y += (ship.y - camera.y) * 0.08;
+
+  drawStars();
+  drawOrbitPaths();
+  drawBoundary();
+  drawSun();
+
+  // Draw moons behind planets, planets on top
+  worlds.filter(w => w.parent).forEach(drawWorld);
+  worlds.filter(w => !w.parent).forEach(drawWorld);
+
+  if (!landed && !gameOver) drawShip();
+
+  drawMinimap();
+
+  requestAnimationFrame(gameLoop);
+}
+
+updateFuelUI();
+gameLoop();
+</script>
+</body>
+</html>
